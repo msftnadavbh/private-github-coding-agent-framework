@@ -1,0 +1,71 @@
+# copilot-setup-steps.yml
+#
+# This workflow configures the environment for GitHub Copilot coding agent
+# (and partner agents Claude/Codex) sessions. It runs automatically when
+# a coding agent starts a session in this repository.
+#
+# Requirements:
+#   - Must be at .github/workflows/copilot-setup-steps.yml
+#   - Must be on the default branch
+#   - Job must be named "copilot-setup-steps"
+#   - Only Ubuntu x64 Linux runners are supported
+#
+# Runner: Change runs-on below to your self-hosted runner label (e.g.,
+#   "arc-copilot-agent") if using ARC on AKS instead of GitHub-hosted runners.
+#
+# Docs: https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment
+
+name: "Copilot Setup Steps"
+
+# Automatically run the setup steps when they are changed to allow for easy
+# validation, and allow manual testing through the repository's "Actions" tab.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest  # Change to your self-hosted runner label for ARC (e.g., "arc-copilot-agent")
+
+    # Permissions needed by the coding agent
+    permissions:
+      contents: read
+
+    steps:
+      # 1. Check out the repository
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # 2. Set up Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3. Install project dependencies (editable mode + dev extras)
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      # 4. Verify the environment is working
+      - name: Verify environment
+        run: |
+          python --version
+          pip list | head -20
+          echo "Environment ready for Copilot coding agent"
+
+      # 5. Run tests so the agent has a passing baseline
+      - name: Run tests (baseline)
+        run: pytest tests/ -v --tb=short || true
+
+      # 6. Run linters so the agent sees any pre-existing issues
+      - name: Run linters (baseline)
+        run: |
+          ruff check src/ tests/ || true
+          mypy src/ --ignore-missing-imports || true
